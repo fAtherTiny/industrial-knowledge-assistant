@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ document.original_name }} · IKA{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('main.index') }}">← Back to library</a>
+<section class="page-heading document-titlebar">
+  <div><p class="eyebrow">DOCUMENT / {{ '%04d'|format(document.id) }}</p><h1>{{ document.original_name }}</h1>
+  <p class="lede">Read the original document in this workspace, navigate directly to cited pages, and keep searchable evidence available below.</p></div>
+  <span class="status status-{{ document.status }}">{{ document.status }}</span>
+</section>
+{% if document.error %}<div class="flash error">{{ document.error }}</div>{% endif %}
+<div class="metrics detail-metrics">
+  <div><span>PAGES DETECTED</span><strong>{{ document.page_count }}</strong></div>
+  <div><span>INDEXED PASSAGES</span><strong>{{ document.chunks|length }}</strong></div>
+  <div><span>FILE TYPE</span><strong class="small-value">{{ document.mime_type }}</strong></div>
+  <div><span>ORIGINAL FILE</span><strong class="small-value"><a class="text-link" href="{% if document.original_name.lower().endswith('.pdf') %}#reader{% else %}{{ url_for('main.document_source', document_id=document.id) }}{% endif %}">{% if document.original_name.lower().endswith('.pdf') %}View in reader ↓{% else %}Download ↗{% endif %}</a></strong></div>
+</div>
+
+{% if document.original_name.lower().endswith('.pdf') %}
+<section class="source-viewer-panel site-pdf-reader" id="reader" aria-labelledby="source-viewer-title">
+  <div class="viewer-toolbar reader-toolbar">
+    <div class="reader-heading"><p class="eyebrow">ORIGINAL DOCUMENT</p><h2 id="source-viewer-title">Document reader</h2><p class="muted">Rendered and navigated inside this website. Source links open the exact cited page.</p></div>
+    <div class="reader-controls" role="toolbar" aria-label="Document reader controls">
+      <div class="reader-page-controls"><button type="button" class="reader-control" id="previous-page" aria-label="Previous page" title="Previous page">←</button><label class="sr-only" for="reader-page-number">Page number</label><input id="reader-page-number" type="number" min="1" max="{{ document.page_count or 1 }}" value="{{ initial_page }}" inputmode="numeric"><span class="reader-page-total">of {{ document.page_count }}</span><button type="button" class="reader-control" id="next-page" aria-label="Next page" title="Next page">→</button><button type="button" class="reader-control reader-go" id="go-to-page">Go</button></div>
+      <div class="reader-zoom-controls"><button type="button" class="reader-control" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><span id="zoom-label" aria-live="polite">Fit width</span><button type="button" class="reader-control" id="zoom-in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="reader-control reader-fit" id="fit-width">Fit</button></div>
+    </div>
+  </div>
+  <div class="reader-status" id="reader-status" role="status" aria-live="polite">Loading page {{ initial_page }}…</div>
+  <div class="reader-stage" id="reader-stage"><img class="reader-page-image" id="reader-page-image" src="{{ url_for('main.document_page_image', document_id=document.id, page_number=initial_page, scale=1.5) }}" alt="Page {{ initial_page }} of {{ document.original_name }}" decoding="async"></div>
+  <div class="reader-footer"><span>DOCUMENT {{ '%04d'|format(document.id) }}</span><span>PAGE <b id="reader-footer-page">{{ initial_page }}</b> / {{ document.page_count }}</span><span>RENDERED IN WORKSPACE</span></div>
+</section>
+<script>
+(() => {
+  const totalPages = {{ document.page_count or 1 }};
+  const documentName = {{ document.original_name|tojson }};
+  const image = document.getElementById('reader-page-image');
+  const pageInput = document.getElementById('reader-page-number');
+  const status = document.getElementById('reader-status');
+  const pageLabel = document.getElementById('reader-footer-page');
+  const zoomLabel = document.getElementById('zoom-label');
+  const previous = document.getElementById('previous-page');
+  const next = document.getElementById('next-page');
+  const imageBase = {{ url_for('main.document_page_image', document_id=document.id, page_number=1) | tojson }};
+  let page = Math.max(1, Math.min(totalPages, Number(pageInput.value) || 1));
+  let zoom = 100;
+  let fitWidth = true;
+  const pageUrl = (number) => imageBase.replace(/\/page\/1\.png$/, '/page/' + number + '.png');
+
+  function renderPage(number, updateAddress = true) {
+    page = Math.max(1, Math.min(totalPages, Number(number) || 1));
+    pageInput.value = page;
+    pageLabel.textContent = page;
+    previous.disabled = page <= 1;
+    next.disabled = page >= totalPages;
+    status.textContent = 'Loading page ' + page + '…';
+    status.classList.remove('reader-error');
+    image.alt = 'Page ' + page + ' of ' + documentName;
+    const scale = Math.min(2.5, Math.max(1.25, (zoom / 100) * 1.5));
+    image.src = pageUrl(page) + '?scale=' + scale.toFixed(2);
+    if (updateAddress) {
+      const address = new URL(window.location.href);
+      address.searchParams.set('page', page);
+      address.hash = 'reader';
+      window.history.replaceState({}, '', address);
+    }
+  }
+
+  image.addEventListener('load', () => { status.textContent = ''; image.style.width = fitWidth ? '100%' : zoom + '%'; image.style.maxWidth = fitWidth ? '100%' : 'none'; });
+  image.addEventListener('error', () => { status.textContent = 'This page could not be rendered. Check that the PDF is available and PyMuPDF is installed.'; status.classList.add('reader-error'); });
+  previous.addEventListener('click', () => renderPage(page - 1));
+  next.addEventListener('click', () => renderPage(page + 1));
+  document.getElementById('go-to-page').addEventListener('click', () => renderPage(pageInput.value));
+  pageInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') renderPage(pageInput.value); });
+  document.getElementById('zoom-in').addEventListener('click', () => { fitWidth = false; zoom = Math.min(220, zoom + 20); zoomLabel.textContent = zoom + '%'; renderPage(page); });
+  document.getElementById('zoom-out').addEventListener('click', () => { fitWidth = false; zoom = Math.max(60, zoom - 20); zoomLabel.textContent = zoom + '%'; renderPage(page); });
+  document.getElementById('fit-width').addEventListener('click', () => { fitWidth = true; zoom = 100; zoomLabel.textContent = 'Fit width'; image.style.width = '100%'; image.style.maxWidth = '100%'; renderPage(page); });
+  renderPage(page, false);
+})();
+</script>
+{% elif document.original_name.lower().endswith(('.txt', '.md', '.csv')) %}
+<section class="source-viewer-panel text-source-panel">
+  <div class="viewer-toolbar"><div><p class="eyebrow">ORIGINAL SOURCE</p><h2>Readable source view</h2><p class="muted">Plain-text source displayed with preserved line breaks.</p></div><a class="button secondary" href="{{ url_for('main.document_source', document_id=document.id) }}">Download original ↓</a></div>
+  <iframe class="text-source-frame" title="Original text source" src="{{ url_for('main.document_source', document_id=document.id) }}"></iframe>
+</section>
+{% else %}
+<section class="source-viewer-panel docx-note"><div class="viewer-toolbar"><div><p class="eyebrow">ORIGINAL SOURCE</p><h2>Word document</h2><p class="muted">The indexed text is available below. Download the DOCX to preserve its native Word layout.</p></div><a class="button primary" href="{{ url_for('main.document_source', document_id=document.id) }}">Download DOCX ↓</a></div></section>
+{% endif %}
+
+<section class="extracted-section" id="extracted-text">
+  <div class="section-heading"><div><p class="eyebrow">SEARCH INDEX</p><h2>Extracted text & evidence</h2></div><p class="muted">This searchable text powers retrieval. The reader above preserves the original PDF page design.</p></div>
+  <div class="document-actions"><form method="post" action="{{ url_for('main.reindex_document', document_id=document.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button primary" {% if document.status == 'processing' %}disabled{% endif %}>Re-index extracted text</button></form><span class="muted">Use after an extraction update or if the index looks incomplete.</span></div>
+  <div class="chunk-list">
+    {% for chunk in document.chunks|sort(attribute='ordinal') %}
+    <details class="chunk-card" {% if loop.first %}open{% endif %}><summary><span class="chunk-number">{{ '%03d'|format(chunk.ordinal+1) }}</span><span class="chunk-summary-label">Passage {{ loop.index }}</span><span class="chunk-page">Page {{ chunk.page_number or 'N/A' }}</span><span class="chunk-chevron">⌄</span></summary><div class="chunk-content">{{ chunk.content }}</div></details>
+    {% else %}<div class="empty-state"><p>No passages were extracted from this document.</p><p>If this is a scanned PDF, OCR is required before its text can be indexed.</p></div>{% endfor %}
+  </div>
+</section>
+<form method="post" action="{{ url_for('main.delete_document', document_id=document.id) }}" onsubmit="return confirm('Permanently delete this document and its indexed passages?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button danger">Delete document and index</button></form>
+{% endblock %}

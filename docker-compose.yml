@@ -1,0 +1,17 @@
+services:
+  industrial-knowledge-assistant:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-change-this-before-deployment}
+      DATABASE_URL: sqlite:////srv/ika/data/ika.sqlite
+      DATA_FOLDER: /srv/ika/data
+      UPLOAD_FOLDER: /srv/ika/data/documents
+      ANSWER_PROVIDER: ${ANSWER_PROVIDER:-deterministic}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - ./data:/srv/ika/data
+    restart: unless-stopped

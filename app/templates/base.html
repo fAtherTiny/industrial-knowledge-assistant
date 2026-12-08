@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Industrial Knowledge Assistant{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark">IK</span><span>INDUSTRIAL <b>KNOWLEDGE</b><small>ASSISTANT / LOCAL WORKSPACE</small></span></a>
+<nav><a href="{{ url_for('main.index') }}">Library</a><a href="{{ url_for('main.ask_page') }}">Ask assistant</a><a href="{{ url_for('main.index') }}#system">System status</a></nav></header>
+<main class="shell">
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+{% block content %}{% endblock %}
+</main>
+<footer>INDEPENDENT TECHNICAL KNOWLEDGE WORKSPACE <span>•</span> Local-first by design</footer>
+</body></html>
