@@ -2,16 +2,25 @@ services:
   industrial-knowledge-assistant:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      SECRET_KEY: ${SECRET_KEY:-change-this-before-deployment}
+      SECRET_KEY: ${SECRET_KEY:?Set a unique SECRET_KEY in .env}
+      SETUP_TOKEN: ${SETUP_TOKEN:?Set a long random SETUP_TOKEN in .env}
       DATABASE_URL: sqlite:////srv/ika/data/ika.sqlite
       DATA_FOLDER: /srv/ika/data
       UPLOAD_FOLDER: /srv/ika/data/documents
       ANSWER_PROVIDER: ${ANSWER_PROVIDER:-deterministic}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      WORKSPACE_DEFAULT_DOCUMENT_LIMIT: ${WORKSPACE_DEFAULT_DOCUMENT_LIMIT:-50}
+      WORKSPACE_DEFAULT_QUESTION_LIMIT: ${WORKSPACE_DEFAULT_QUESTION_LIMIT:-100}
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
     volumes:
       - ./data:/srv/ika/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

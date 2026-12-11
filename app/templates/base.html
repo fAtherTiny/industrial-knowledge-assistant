@@ -6,8 +6,30 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark">IK</span><span>INDUSTRIAL <b>KNOWLEDGE</b><small>ASSISTANT / LOCAL WORKSPACE</small></span></a>
-<nav><a href="{{ url_for('main.index') }}">Library</a><a href="{{ url_for('main.ask_page') }}">Ask assistant</a><a href="{{ url_for('main.index') }}#system">System status</a></nav></header>
+<header class="topbar"><a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark">IK</span><span>INDUSTRIAL <b>KNOWLEDGE</b><small>TEAM WORKSPACE</small></span></a>
+<nav>
+{% if current_user.is_authenticated %}
+<a href="{{ url_for('main.index') }}">Library</a>
+<a href="{{ url_for('main.ask_page') }}">Ask assistant</a>
+<a href="{{ url_for('main.workspace') }}">Workspace</a>
+{% if workspace_memberships|length > 1 %}
+<form class="workspace-switch" method="post" action="{{ url_for('auth.select_workspace') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="sr-only" for="active-workspace">Active workspace</label>
+  <select id="active-workspace" name="workspace_id" onchange="this.form.submit()">
+    {% for membership in workspace_memberships %}
+    <option value="{{ membership.workspace_id }}" {% if active_workspace and membership.workspace_id == active_workspace.id %}selected{% endif %}>{{ membership.workspace.name }}</option>
+    {% endfor %}
+  </select>
+</form>
+{% endif %}
+<span class="nav-user">{{ current_user.email }}</span>
+<form method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="nav-logout" type="submit">Sign out</button>
+</form>
+{% endif %}
+</nav></header>
 <main class="shell">
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
 {% block content %}{% endblock %}

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Build Docker image
+        run: docker build --tag industrial-knowledge-assistant:ci .
+      - name: Verify clean database migrations
+        env:
+          DATABASE_URL: sqlite:////tmp/ika-migrations.sqlite
+        run: |
+          flask --app run.py db upgrade
+          flask --app run.py db current
+          flask --app run.py db downgrade 5531028b0ae6
+          flask --app run.py db upgrade

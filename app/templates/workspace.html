@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Workspace settings · IKA{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">TEAM ADMINISTRATION</p>
+  <h1>{{ active_workspace.name }}</h1>
+  <p class="lede">Manage members, review responsibilities, and track usage for this workspace.</p>
+</section>
+<section class="metrics workspace-metrics">
+  <div><span>PLAN</span><strong class="small-value">{{ active_workspace.plan|upper }}</strong></div>
+  <div><span>AI QUESTIONS THIS MONTH</span><strong>{{ monthly_questions }} / {{ active_workspace.question_limit if active_workspace.question_limit > 0 else '∞' }}</strong></div>
+  <div><span>DOCUMENT FAMILIES</span><strong>{{ document_count }} / {{ active_workspace.document_limit if active_workspace.document_limit > 0 else '∞' }}</strong></div>
+  <div><span>PENDING REVIEWS</span><strong>{{ pending_count }}</strong></div>
+</section>
+
+<section class="workspace-panel">
+  <div class="section-heading"><div><p class="eyebrow">MEMBERS</p><h2>Workspace access</h2></div><span class="muted">{{ members|length }} members</span></div>
+  <div class="member-list">
+    {% for member in members %}
+    <article class="member-row">
+      <div><strong>{{ member.user.email }}</strong><p class="muted">Joined {{ member.created_at.strftime('%Y-%m-%d') }}</p></div>
+      <span class="status">{{ member.role }}</span>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{% if active_membership.role == 'owner' %}
+<section class="workspace-panel">
+  <div class="section-heading"><div><p class="eyebrow">INVITE TEAMMATE</p><h2>Share this workspace</h2></div></div>
+  <p class="muted">Invite links expire after seven days. The link is shown once after creation; share it only with the intended teammate.</p>
+  <form class="invite-form" method="post" action="{{ url_for('auth.create_invite') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="invite-email">Teammate email</label>
+    <input id="invite-email" name="email" type="email" maxlength="320" required>
+    <label for="invite-role">Workspace role</label>
+    <select id="invite-role" name="role"><option value="member">Member — upload revisions and ask questions</option><option value="reviewer">Reviewer — approve/reject revisions and manage documents</option></select>
+    <button class="button primary" type="submit">Create invite link</button>
+  </form>
+</section>
+{% endif %}
+<p class="muted billing-note">Usage limits are enforced for this MVP. Payment collection and automatic plan upgrades are not enabled.</p>
+{% endblock %}

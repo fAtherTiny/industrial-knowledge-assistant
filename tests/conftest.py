@@ -16,9 +16,22 @@ def app():
     app = create_app(TestConfig)
     with app.app_context():
         db.create_all()
-        yield app
+    yield app
+    with app.app_context():
         db.session.remove()
         db.drop_all()
 @pytest.fixture()
 def client(app):
+    client = app.test_client()
+    response = client.post("/setup", data={
+        "workspace_name": "Test Operations",
+        "email": "owner@example.test",
+        "password": "test-password-secure",
+    })
+    assert response.status_code == 302
+    return client
+
+
+@pytest.fixture()
+def anonymous_client(app):
     return app.test_client()

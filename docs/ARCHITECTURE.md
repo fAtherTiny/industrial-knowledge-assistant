@@ -2,11 +2,16 @@
 
 ## Request flow
 
-Flask application factory (`app.create_app`) initializes SQLAlchemy, Flask-Migrate and CSRF protection. Routes accept uploads, validate extension and size, store files under generated UUID filenames, extract text and page metadata, chunk text, and persist searchable passages. Query flow performs transparent lexical scoring over indexed chunks and passes ranked evidence to an answer-provider abstraction.
+Flask application factory (`app.create_app`) initializes SQLAlchemy, Flask-Migrate, Flask-Login and CSRF protection. An owner creates the initial workspace; invitation links add members with owner, reviewer, or member roles. Application routes require authentication and scope document, conversation, and search queries to the active workspace.
+
+Uploads are validated, stored under generated UUID filenames, extracted, chunked, and saved as pending revisions. Reviewers approve or reject revisions; retrieval uses only the current approved revision. The answer route reserves a monthly workspace question quota, records completed usage events, and releases the reservation if answer generation fails.
 
 ## Components
 
-- `app/models.py`: document, passage, conversation and message persistence.
+- `app/models.py`: users, workspaces, memberships, invitations, document revisions, passages, usage events, conversations and messages.
+- `app/auth.py`: first-owner setup, sign-in, expiring invitations, and workspace selection.
+- `app/workspaces.py`: active membership resolution.
+- `app/usage.py`: atomic monthly question quota reservation and failure release.
 - `app/knowledge.py`: extraction adapters, page-aware chunking, lexical retrieval and answer provider selection.
 - `app/routes.py`: HTML workflows and JSON endpoints.
 - `config.py`: environment-backed runtime settings.
@@ -22,7 +27,7 @@ TXT/MD/CSV preserve form-feed page breaks where present. PDF uses `pypdf` and re
 
 ## Background jobs
 
-Current processing is synchronous. For production throughput, move extraction and indexing into a bounded worker queue (e.g. RQ/Celery) with durable job state, retry policy, timeouts, and per-document idempotency. Keep uploads quarantined until validation completes.
+Current processing is synchronous. For production throughput, move extraction and indexing into a bounded worker queue (e.g. RQ/Celery) with durable job state, retry policy, timeouts, and per-document idempotency. Keep uploads quarantined until validation completes. The MVP has no email sender, password reset, SSO, payment processor, OCR, or formal audit trail. Workspace quotas are configured but are not tied to payment collection.
 
 ## AI providers
 
